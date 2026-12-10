@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One minute topic spinner</title>
+<meta name="claude:search" content="A slot-machine style topic picker for one-minute speaking practice. Press spin and a reel of topics rolls and lands on one, then a large 1:00 countdown timer runs while you talk, with no repeats until the list is used. Forest green screen with a bold serif, gold payline and glow; loaded with 20 real estate investing topics. Also known as a random topic generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a filming prop, loud and readable from across a room
+   IDEA a slot machine reel on a laptop screen in a dark studio, with a recording timer
+   PICTURE the reel itself, topics rolling vertically into a lit payline, the timer huge under it
+   COLOUR forest green ground, ivory type, gold for the payline and last 10 seconds
+   TYPE "Playfair Display" for topic and timer, Inter for controls
+   LAYOUT one centred stage: reel, timer, two buttons, counter; editor folds below; phone stacks the same */
+:root{color-scheme:dark;--bg:#1b2520;--panel:#24322b;--line:#3a4a41;--ink:#f4f1e8;--dim:#a2ab9f;--red:#c9a45c;--redsoft:rgba(201,164,92,.18);--glow:0 0 10px rgba(255,255,255,.35),0 0 28px rgba(255,255,255,.25);--redglow:0 0 12px rgba(201,164,92,.85),0 0 32px rgba(201,164,92,.6);--ih:84px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.stage{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,3vh,32px);padding:clamp(24px,5vh,56px) max(5vw,16px)}
+.top{width:min(920px,100%);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(18px,2.2vw,22px);font-weight:700;margin:0;display:flex;align-items:center;gap:10px}
+.rec{width:12px;height:12px;border-radius:50%;background:var(--dim);flex:none;transition:background .2s}
+body.live .rec{background:var(--red);box-shadow:0 0 12px var(--red);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+.count{color:var(--dim);font-size:15px;white-space:nowrap}
+.machine{width:min(920px,100%);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:clamp(10px,2vw,18px)}
+.window{position:relative;height:calc(var(--ih)*3);overflow:hidden;border-radius:12px;background:#151d19}
+.window::before,.window::after{content:"";position:absolute;left:0;right:0;height:var(--ih);z-index:2;pointer-events:none}
+.window::before{top:0;background:linear-gradient(#151d19,rgba(21,29,25,.55))}
+.window::after{bottom:0;background:linear-gradient(rgba(21,29,25,.55),#151d19)}
+.payline{position:absolute;left:0;right:0;top:var(--ih);height:var(--ih);border-top:2px solid var(--red);border-bottom:2px solid var(--red);background:var(--redsoft);z-index:1;pointer-events:none}
+.strip{position:absolute;left:0;right:0;top:0;will-change:transform}
+.item{height:var(--ih);display:flex;align-items:center;justify-content:center;text-align:center;padding:0 clamp(12px,3vw,32px);font-weight:900;font-size:clamp(20px,3.4vw,36px);line-height:1.05;letter-spacing:-.02em;text-wrap:balance;color:var(--ink)}
+.item.dim{color:#4f5f56}
+.meta{display:flex;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;padding:12px 4px 2px;min-height:2.2em;font-size:15px;color:var(--dim)}
+.cat{color:#d8b878;font-weight:700}
+.timer{font-weight:900;font-size:clamp(88px,19vw,200px);line-height:.9;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap;transition:color .2s}
+body.warn .timer{color:var(--red)}
+body.done .timer{color:var(--red);animation:blink .5s steps(2) 6}
+.bar{width:min(920px,100%);height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--ink);transform-origin:left;transition:transform .25s linear}
+body.warn .bar i{background:var(--red)}
+.ctrls{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+button{font:700 17px/1 Inter,system-ui,sans-serif;min-height:52px;padding:0 26px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--dim)}
+button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.4;cursor:default}
+.primary{background:var(--red);border-color:var(--red);color:#fff;min-width:150px}
+.primary:hover{border-color:#fff}
+.hint{color:var(--dim);font-size:14px;margin:0;text-align:center}
+kbd{font:inherit;border:1px solid var(--line);border-radius:5px;padding:0 6px}
+.edit{width:min(920px,100%);border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:700;padding:8px 0;color:var(--dim)}
+summary:hover{color:var(--ink)}
+.erow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+label{font-size:15px;color:var(--dim)}
+select{font:16px Inter,system-ui,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+textarea{width:100%;min-height:260px;font:16px/1.6 Inter,system-ui,sans-serif;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);resize:vertical}
+.small{min-height:44px;padding:0 18px;font-size:15px}
+.note{font-size:14px;color:var(--dim);margin:6px 0 0}
+.stage>*{opacity:.82}
+h1,.count,.item,.timer,.meta,.hint,summary,label,button{text-shadow:var(--glow)}
+.item.dim{text-shadow:none}
+.machine,.bar,button,select,textarea{box-shadow:var(--glow)}
+.payline{box-shadow:var(--redglow),inset var(--redglow)}
+.cat,body.warn .timer,body.done .timer{text-shadow:var(--redglow)}
+.primary{box-shadow:var(--redglow)}
+button:not(.primary){box-shadow:0 0 8px rgba(255,255,255,.14);text-shadow:0 0 8px rgba(255,255,255,.2)}
+body.warn .bar{box-shadow:var(--redglow)}
+.item,.timer{font-family:"Playfair Display",Georgia,serif;font-weight:700;letter-spacing:-.01em}
+.primary{color:#1b2520}
+@media(max-width:600px){:root{--ih:72px}.primary{flex:1 1 100%}.ctrls button{flex:1;padding:0 12px;white-space:nowrap}.hint{display:none}}
+@media(prefers-reduced-motion:reduce){body.live .rec{animation:none}body.done .timer{animation:none}}
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="top">
+    <h1><span class="rec" aria-hidden="true"></span>Talk for one minute</h1>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="machine">
+    <div class="window" id="win" aria-live="polite">
+      <div class="payline"></div>
+      <div class="strip" id="strip"></div>
+    </div>
+    <div class="meta"><span class="cat" id="cat"></span></div>
+  </div>
+  <div class="timer" id="timer">1:00</div>
+  <div class="bar" aria-hidden="true"><i id="fill"></i></div>
+  <div class="ctrls">
+    <button class="primary" id="spin">Spin</button>
+    <button id="go">Start timer</button>
+    <button id="reset">Reset timer</button>
+    <button id="full">Full screen</button>
+  </div>
+  <p class="hint"><kbd>S</kbd> spin &nbsp; <kbd>Space</kbd> start or pause &nbsp; <kbd>R</kbd> reset</p>
+
+  <details class="edit">
+    <summary>Edit topics</summary>
+    <div class="erow">
+      <label for="preset">Load a preset</label>
+      <select id="preset"></select>
+      <button class="small" id="load">Load</button>
+      <label for="secs" style="margin-left:auto">Timer</label>
+      <select id="secs"><option value="30">30 sec</option><option value="60" selected>1 min</option><option value="90">90 sec</option><option value="120">2 min</option></select>
+    </div>
+    <textarea id="list" spellcheck="true" aria-label="Topics, one per line"></textarea>
+    <div class="erow">
+      <button class="small" id="save">Save topics</button>
+      <button class="small" id="fresh">Put all topics back in the hat</button>
+    </div>
+    <p class="note">One topic per line. Saved in this browser only. Topics don't repeat until every one has been spun.</p>
+  </details>
+</main>
+
+<script>
+{
+const CATS=[["Investing without another full-time job", ["Passive versus hands-on real estate investing", "Deciding how involved you want to be", "Understanding the property behind the investment", "Choosing the operator behind a deal", "Questions to ask about investment fees", "Recognizing aligned incentives", "Looking beyond projected returns", "Thinking through what could go wrong", "Knowing when and how an investment may pay out", "Building trust through investor communication"]], ["Understanding real estate opportunities", ["What makes a property a good opportunity", "Finding opportunities outside public listings", "Choosing the right use for a property", "Understanding who will buy the finished project", "What comparable sales can tell you", "Checking a property before committing to a project", "Creating value through property improvements", "Residential versus commercial real estate", "Cash flow versus long-term equity growth", "Planning an exit for a long-term investment"]]];
+const CAT_OF={};CATS.forEach(([c,ts])=>ts.forEach(t=>CAT_OF[t]=c));
+const ALL=CATS.flatMap(c=>c[1]);
+const PRESETS={["All "+ALL.length+" topics"]:ALL};CATS.forEach(([c,ts])=>PRESETS[c]=ts);
+const KEY="otspin-alaro-v1";
+const $=id=>document.getElementById(id);
+const strip=$("strip"),win=$("win"),timerEl=$("timer"),fill=$("fill");
+let st={topics:ALL.slice(),used:[],secs:60,current:""};
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&Array.isArray(s.topics)&&s.topics.length)st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+
+for(const k of Object.keys(PRESETS)){const o=document.createElement("option");o.textContent=k;$("preset").append(o)}
+function showCat(t){$("cat").textContent=t?(CAT_OF[t]||"Your topic"):""}
+$("list").value=st.topics.join("\n");
+$("secs").value=String(st.secs);
+
+const ih=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ih"))||(win.clientHeight/3);
+function mk(text,dim){const d=document.createElement("div");d.className="item"+(dim?" dim":"");d.textContent=text;return d}
+function rest(topic){
+  strip.style.transition="none";strip.innerHTML="";
+  const pool=st.topics,i=Math.max(0,pool.indexOf(topic)),n=pool.length;
+  const prev=topic?pool[(i-1+n)%n]:"",next=topic?pool[(i+1)%n]:"";
+  strip.append(mk(prev,true),mk(topic||"Press spin for a topic",false),mk(next,true));
+  strip.style.transform="translateY(0)";
+  showCat(topic);
+}
+function updCount(){
+  const left=st.topics.filter(t=>!st.used.includes(t)).length;
+  $("count").textContent=`${left} of ${st.topics.length} topics left`;
+}
+
+let spinning=false;
+function spin(){
+  if(spinning||!st.topics.length)return;
+  stopTimer();resetTimer();
+  let left=st.topics.filter(t=>!st.used.includes(t));
+  if(!left.length){st.used=[];left=st.topics.slice()}
+  const pick=left[Math.floor(Math.random()*left.length)];
+  st.used.push(pick);st.current=pick;save();updCount();
+  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(reduce){rest(pick);return}
+  spinning=true;$("spin").disabled=true;$("cat").textContent="Spinning…";
+  const h=ih(),fillers=34;
+  strip.style.transition="none";strip.innerHTML="";
+  const shown=strip.dataset.mid||"";
+  strip.append(mk("",true),mk(shown||"",false));
+  for(let k=0;k<fillers;k++){strip.append(mk(st.topics[Math.floor(Math.random()*st.topics.length)],true))}
+  strip.append(mk(pick,false));
+  const after=st.topics[(st.topics.indexOf(pick)+1)%st.topics.length];
+  strip.append(mk(after,true));
+  strip.style.transform="translateY(0)";
+  void strip.offsetHeight;
+  const target=-(fillers+1)*h;
+  strip.style.transition="transform 3.2s cubic-bezier(.12,.72,.18,1)";
+  strip.style.transform=`translateY(${target}px)`;
+  const done=()=>{strip.removeEventListener("transitionend",done);spinning=false;$("spin").disabled=false;strip.dataset.mid=pick;rest(pick);$("go").focus()};
+  strip.addEventListener("transitionend",done);
+  setTimeout(()=>{if(spinning)done()},3600);
+}
+
+let remain=st.secs*1000,tick=null,endAt=0,beeped=false;
+function fmt(ms){const s=Math.ceil(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+function paint(){
+  timerEl.textContent=fmt(remain);
+  fill.style.transform=`scaleX(${remain/(st.secs*1000)})`;
+  document.body.classList.toggle("warn",remain>0&&remain<=10000);
+}
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,.25,.5].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.2,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+t+.2);o.start(a.currentTime+t);o.stop(a.currentTime+t+.2)})}catch(e){}}
+function startTimer(){
+  if(tick||remain<=0)return;
+  endAt=Date.now()+remain;document.body.classList.add("live");document.body.classList.remove("done");
+  $("go").textContent="Pause";
+  tick=setInterval(()=>{remain=Math.max(0,endAt-Date.now());paint();if(remain<=0){stopTimer();document.body.classList.add("done");if(!beeped){beeped=true;beep()}}},100);
+}
+function stopTimer(){clearInterval(tick);tick=null;document.body.classList.remove("live");$("go").textContent=remain>0&&remain<st.secs*1000?"Resume":"Start timer"}
+function resetTimer(){stopTimer();remain=st.secs*1000;beeped=false;document.body.classList.remove("done","warn");$("go").textContent="Start timer";paint()}
+function toggle(){tick?stopTimer():(remain<=0?(resetTimer(),startTimer()):startTimer())}
+
+$("spin").onclick=spin;
+$("go").onclick=toggle;
+$("reset").onclick=resetTimer;
+$("full").onclick=()=>{try{const d=document;if(d.fullscreenElement)d.exitFullscreen();else d.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
+$("load").onclick=()=>{$("list").value=PRESETS[$("preset").value].join("\n")};
+$("save").onclick=()=>{
+  const t=[...new Set($("list").value.split("\n").map(s=>s.trim()).filter(Boolean))];
+  if(!t.length){$("list").focus();return}
+  st.topics=t;st.used=st.used.filter(u=>t.includes(u));save();updCount();rest("");
+  $("save").textContent="Saved";setTimeout(()=>$("save").textContent="Save topics",1200);
+};
+$("fresh").onclick=()=>{st.used=[];save();updCount()};
+$("secs").onchange=e=>{st.secs=+e.target.value;save();resetTimer()};
+document.addEventListener("keydown",e=>{
+  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.metaKey||e.ctrlKey)return;
+  if(e.key===" "){e.preventDefault();toggle()}
+  else if(e.key==="s"||e.key==="S")spin();
+  else if(e.key==="r"||e.key==="R")resetTimer();
+});
+
+rest(st.topics.includes(st.current)?st.current:"");
+if(st.topics.includes(st.current))strip.dataset.mid=st.current;
+updCount();resetTimer();
+}
+</script>
+</body>
+</html>
